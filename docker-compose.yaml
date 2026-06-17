@@ -1,0 +1,41 @@
+services:
+  # 1. The Database Tier
+  eda_db:
+    image: mongo:latest
+    container_name: eda_mongodb
+    ports:
+      - "8050:27017"
+
+  # 2. The API Tier (FastAPI application)
+  eda_api:
+    build: ./api
+    container_name: eda_fastapi
+    ports:
+      - "8000:8000"
+    depends_on:
+      - eda_db
+
+  # 3. The Monitoring Tier (Prometheus)
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: eda_prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml
+
+  # 4. The Visualization Tier (Automated)
+  grafana:
+    image: grafana/grafana:latest
+    container_name: eda_grafana
+    ports:
+      - "3000:3000"
+    volumes:
+      # Mount the automated datasource configuration
+      - ./config/grafana/datasources/datasource.yaml:/etc/grafana/provisioning/datasources/datasource.yaml
+      # Mount the dashboard provider
+      - ./config/grafana/dashboards/dashboards.yaml:/etc/grafana/provisioning/dashboards/dashboards.yaml
+      # Mount the actual dashboard JSON layout
+      - ./config/grafana/dashboards/eda_dashboard.json:/var/lib/grafana/dashboards/eda_dashboard.json
+    depends_on:
+      - prometheus
